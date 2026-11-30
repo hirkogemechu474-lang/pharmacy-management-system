@@ -12,14 +12,13 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
       <section className="auth-brand-panel">
         <div className="brand-wrapper">
           <div className="brand-mark">
-            <span />
-            <strong>PharmaFlow</strong>
+            <span className="mark-glyph">+</span>
           </div>
-          <div className="brand-copy">
-            <h2>{title}</h2>
-            <p>{subtitle ?? 'Sign in to manage your pharmacy account.'}</p>
+          <div className="brand-identity">
+            <strong className="brand-name">PharmaFlow</strong>
+            <span className="brand-kind">Pharmacy ERP</span>
           </div>
-          <div className="brand-stats" aria-hidden="true">
+          <div className="brand-stats">
             <div className="stat">
               <strong>98%</strong>
               <span>Stock health</span>
@@ -33,8 +32,8 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
               <span>Secure access</span>
             </div>
           </div>
-          <div className="brand-glow brand-glow-top" />
-          <div className="brand-glow brand-glow-bottom" />
+          <div className="brand-glow brand-glow-top" aria-hidden="true" />
+          <div className="brand-glow brand-glow-bottom" aria-hidden="true" />
         </div>
       </section>
 

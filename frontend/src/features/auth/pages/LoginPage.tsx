@@ -4,6 +4,12 @@ import { useAuth } from '../hooks/useAuth';
 import { AuthLayout } from '../components/AuthLayout';
 import { SocialLoginButtons } from '../components/SocialLoginButtons';
 
+const DEMO_ACCOUNTS = [
+  { email: 'admin@pharmacy.com', password: 'password123', role: 'Admin', label: 'Admin' },
+  { email: 'employee@pharmacy.com', password: 'password123', role: 'Employee', label: 'Employee' },
+  { email: 'customer@pharmacy.com', password: 'password123', role: 'Customer', label: 'Customer' },
+];
+
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,6 +36,12 @@ export function LoginPage() {
   useEffect(() => {
     setPasswordStrength(password ? computePasswordStrength(password) : 0);
   }, [password, computePasswordStrength]);
+
+  const fillDemo = (email: string, password: string) => {
+    setEmail(email);
+    setPassword(password);
+    setError('');
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -171,6 +183,9 @@ export function LoginPage() {
                         />
                       ))}
                     </div>
+                    <span className="strength-text">
+                      {passwordStrength === 0 ? '' : passwordStrength <= 2 ? 'Weak' : passwordStrength === 3 ? 'Fair' : 'Strong'}
+                    </span>
                   </div>
                 )}
               </div>
@@ -211,20 +226,25 @@ export function LoginPage() {
 
             <SocialLoginButtons />
 
-            <div className="demo-hint">
-              <strong className="demo-hint-label">Demo accounts</strong>
-              <div className="demo-hint-list">
-                <div className="demo-hint-row">
-                  <span className="demo-hint-email">admin@pharmacy.com</span>
-                  <span className="demo-hint-pass">password123</span>
-                </div>
-                <div className="demo-hint-row">
-                  <span className="demo-hint-email">employee@pharmacy.com</span>
-                  <span className="demo-hint-pass">password123</span>
-                </div>
-                <div className="demo-hint-row">
-                  <span className="demo-hint-email">customer@pharmacy.com</span>
-                  <span className="demo-hint-pass">password123</span>
+            <div className="demo-section">
+              <div className="demo-hint">
+                <strong className="demo-hint-label">Quick login</strong>
+                <div className="demo-cards">
+                  {DEMO_ACCOUNTS.map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      className="demo-card"
+                      onClick={() => fillDemo(acc.email, acc.password)}
+                    >
+                      <div className="demo-card-info">
+                        <span className="demo-card-email">{acc.email}</span>
+                        <span className="demo-card-role">{acc.role}</span>
+                      </div>
+                      <div className="demo-card-pass">{acc.password}</div>
+                      <span className="demo-card-arrow">▸</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
