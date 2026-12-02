@@ -48,6 +48,13 @@ coverage/
 .temp/
 .tmp/
 .cache/
+.history/
+.kilo/
+.playwright-mcp/
+*.tsbuildinfo
+auth-login-*.png
+dashboard-reference-check.png
+login-snapshot.yml
 
 # Runtime data
 pids/

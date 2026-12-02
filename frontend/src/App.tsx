@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { LoginPage } from './features/auth/pages/LoginPage';
+import { LogoutPage } from './features/auth/pages/LogoutPage';
 import { RegisterPage } from './features/auth/pages/RegisterPage';
 import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage';
@@ -59,6 +60,7 @@ function App() {
           </GuestRoute>
         }
       />
+      <Route path="/auth/logout" element={<LogoutPage />} />
       <Route
         path="/auth/register"
         element={

@@ -33,7 +33,7 @@ export function AppShell({
   actions,
   children,
 }: AppShellProps) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const {
     connectionState,
     activeCall,
@@ -154,8 +154,9 @@ export function AppShell({
           <button
             type="button"
             className="workspace-icon-button"
-            onClick={logout}
+            onClick={() => navigate('/auth/logout')}
             aria-label="Sign out"
+            title="Sign out"
           >
             <LogoutIcon className="workspace-mini-icon" />
           </button>

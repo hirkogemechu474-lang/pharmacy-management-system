@@ -12,52 +12,32 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
       <section className="auth-brand-panel" aria-label="PharmaFlow overview">
         <div className="auth-brand-content">
           <div className="auth-brand-copy">
-            <h1>Effortlessly manage your team and operations.</h1>
+            <h1>Everything your pharmacy needs, in one place.</h1>
             <p>
-              Log in to access your pharmacy dashboard and manage the entire team.
+              A secure workspace for managing daily operations, supporting your
+              team, and caring for your customers.
             </p>
           </div>
-          <div className="auth-dashboard-preview" aria-label="Pharmacy dashboard preview">
-            <div className="preview-main">
-              <div className="preview-topline">
-                <div>
-                  <span>Today's sales</span>
-                  <strong>$189,374</strong>
-                  <small>+2.32% this month</small>
-                </div>
-                <div className="preview-period">Jan-Feb <span>⌄</span></div>
-              </div>
-              <div className="preview-metrics">
-                <div>
-                  <span>Sales profit</span>
-                  <strong>$25,684</strong>
-                  <small>+18.2%</small>
-                </div>
-                <div className="preview-chart" aria-hidden="true">
-                  <svg viewBox="0 0 180 74">
-                    <path d="M4 58 C30 62, 34 30, 62 34 S94 64, 116 42 S150 10, 176 20" fill="none" stroke="#6871f4" strokeWidth="5" strokeLinecap="round" />
-                    <path d="M4 58 C30 62, 34 30, 62 34 S94 64, 116 42 S150 10, 176 20 L176 74 L4 74 Z" fill="url(#preview-fill)" opacity=".16" />
-                    <defs>
-                      <linearGradient id="preview-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop stopColor="#6871f4" />
-                        <stop offset="1" stopColor="#6871f4" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                </div>
+          <div className="auth-feature-stack" aria-label="PharmaFlow features">
+            <div className="auth-feature-card">
+              <span className="auth-feature-icon" aria-hidden="true">+</span>
+              <div>
+                <strong>Inventory &amp; purchasing</strong>
+                <span>Keep medicines, batches, and suppliers organized.</span>
               </div>
             </div>
-            <div className="preview-side">
-              <div className="preview-side-head">
-                <span>Sales overview</span>
-                <small>Monthly⌄</small>
+            <div className="auth-feature-card">
+              <span className="auth-feature-icon" aria-hidden="true">↗</span>
+              <div>
+                <strong>Sales &amp; customer orders</strong>
+                <span>Support smooth checkout and order follow-up.</span>
               </div>
-              <div className="preview-donut">
-                <div className="preview-donut-center"><strong>6,248</strong><span>Units</span></div>
-              </div>
-              <div className="preview-legend">
-                <span><i className="legend-purple" /> Sales</span>
-                <span><i className="legend-blue" /> Returns</span>
+            </div>
+            <div className="auth-feature-card">
+              <span className="auth-feature-icon" aria-hidden="true">✓</span>
+              <div>
+                <strong>Secure team workspace</strong>
+                <span>Role-aware access for your pharmacy team.</span>
               </div>
             </div>
           </div>
