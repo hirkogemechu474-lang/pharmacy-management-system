@@ -15,6 +15,7 @@ import { RealtimeModule } from './features/realtime/realtime.module';
 import { UsersModule } from './features/users/users.module';
 import { MessagingModule } from './features/messaging/messaging.module';
 import { OrdersModule } from './features/orders/orders.module';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -42,5 +43,6 @@ import { OrdersModule } from './features/orders/orders.module';
     MeetingsModule,
     UsersModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}

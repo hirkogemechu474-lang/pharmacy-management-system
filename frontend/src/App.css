@@ -573,11 +573,7 @@ a {
 }
 
 .workspace-shell.client-shell {
-  grid-template-columns: 1fr;
-}
-
-.workspace-shell.client-shell .workspace-sidebar {
-  display: none;
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 /* ===== Premium Workspace Shell ===== */
@@ -5393,6 +5389,22 @@ a {
   }
 }
 
+.pos-barcode-form {
+  margin-bottom: 1rem;
+}
+
+.pos-barcode-form .workspace-search {
+  min-width: 0;
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .pos-barcode-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
 /* Pharmacy-specific dashboard data presentation */
 .workspace-nav-section {
   display: flex;
@@ -5407,11 +5419,6 @@ a {
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-}
-
-.workspace-shell.client-shell .workspace-mobile-menu,
-.workspace-shell.client-shell .workspace-mobile-backdrop {
-  display: none;
 }
 
 .workspace-nav-section + .workspace-nav-section {
@@ -5682,6 +5689,22 @@ a {
   color: #69758a;
   border-color: #edf1f6;
   border-radius: 9px;
+}
+
+.workspace-logout-button {
+  width: auto;
+  min-width: 6.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0 0.7rem;
+  white-space: nowrap;
+}
+
+.workspace-logout-button span {
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .workspace-main {
@@ -6511,6 +6534,10 @@ body {
 
 @media (max-width: 900px) {
   .workspace-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace-shell.client-shell {
     grid-template-columns: 1fr;
   }
 

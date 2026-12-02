@@ -9,9 +9,9 @@ export class InstagramStrategy extends PassportStrategy(Strategy, 'instagram') {
     super({
       authorizationURL: 'https://api.instagram.com/oauth/authorize',
       tokenURL: 'https://api.instagram.com/oauth/access_token',
-      clientID: configService.get<string>('INSTAGRAM_CLIENT_ID') ?? '',
-      clientSecret: configService.get<string>('INSTAGRAM_CLIENT_SECRET') ?? '',
-      callbackURL: configService.get<string>('INSTAGRAM_CALLBACK_URL'),
+      clientID: configService.get<string>('INSTAGRAM_CLIENT_ID')?.trim() || 'disabled',
+      clientSecret: configService.get<string>('INSTAGRAM_CLIENT_SECRET')?.trim() || 'disabled',
+      callbackURL: configService.get<string>('INSTAGRAM_CALLBACK_URL') || 'http://localhost:3000/api/auth/instagram/callback',
       scope: ['user_profile'],
     });
   }

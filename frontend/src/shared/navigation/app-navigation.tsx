@@ -132,6 +132,13 @@ const customerNavigationItems: NavigationItem[] = [
     section: 'Communication',
   },
   {
+    label: 'Notifications',
+    to: '/notifications',
+    icon: <BellIcon className="nav-icon" />,
+    roles: ['customer'],
+    section: 'Communication',
+  },
+  {
     label: 'Account',
     to: '/settings',
     icon: <SettingsIcon className="nav-icon" />,

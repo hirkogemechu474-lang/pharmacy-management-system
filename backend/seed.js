@@ -1,71 +1,165 @@
 /**
  * Pharmacy Seed Data Script
- * Populates the database with test/demo data for development.
+ * Populates the database with test/demo data.
  *
- * Run with: node seed.js
+ * Run with: npm run seed
  */
 
 const { Pool } = require('pg');
 const bcrypt = require('bcrypt');
+const fs = require('fs');
+const path = require('path');
 
-const pool = new Pool({
-  host: 'localhost',
-  port: 5432,
-  user: 'pharmacy_app',
-  password: '12345678',
-  database: 'pharmacy',
-});
+const envFilePath = path.join(__dirname, '.env');
+if (fs.existsSync(envFilePath)) {
+  const contents = fs.readFileSync(envFilePath, 'utf8');
+  for (const rawLine of contents.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) {
+      continue;
+    }
 
-// ─── CHANGE THE DEMO PASSWORD HERE ───
-const DEMO_PASSWORD = 'password1234';
-// ─────────────────────────────────────
-
-const SALT_ROUNDS = 12;
-
-async function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+    const separatorIndex = line.indexOf('=');
+    if (separatorIndex !== -1) {
+      const key = line.slice(0, separatorIndex).trim();
+      const value = line.slice(separatorIndex + 1).trim();
+      if (!(key in process.env)) {
+        process.env[key] = value;
+      }
+    }
+  }
 }
 
-async function query(text, params) {
-  const start = Date.now();
-  const res = await pool.query(text, params);
-  const duration = Date.now() - start;
-  console.log(`Executed query in ${duration}ms: ${text.substring(0, 60)}...`);
-  return res;
+const databaseUrl = process.env.DATABASE_URL?.trim();
+const pool = new Pool(databaseUrl
+  ? {
+      connectionString: databaseUrl,
+      ...(process.env.DATABASE_SSL === 'true'
+        ? { ssl: { rejectUnauthorized: false } }
+        : {}),
+    }
+  : {
+      host: process.env.DATABASE_HOST,
+      port: Number(process.env.DATABASE_PORT || 5432),
+      user: process.env.DATABASE_USER,
+      password: process.env.DATABASE_PASSWORD,
+      database: process.env.DATABASE_NAME,
+      ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: true } : false,
+    });
+
+const SALT_ROUNDS = 12;
+const SEED_KEY = 'pharmacy-demo-v1';
+
+function assertSeedConfiguration() {
+  if (!databaseUrl && (!process.env.DATABASE_HOST || !process.env.DATABASE_USER || !process.env.DATABASE_NAME || !process.env.DATABASE_PASSWORD)) {
+    throw new Error('Set DATABASE_URL or DATABASE_HOST, DATABASE_USER, DATABASE_NAME and DATABASE_PASSWORD.');
+  }
+  if (process.env.ALLOW_DEMO_SEED !== 'true') {
+    throw new Error('Seeding is opt-in. Set ALLOW_DEMO_SEED=true after confirming the target database.');
+  }
+  if (!process.env.DEMO_PASSWORD || process.env.DEMO_PASSWORD.length < 12) {
+    throw new Error('Set DEMO_PASSWORD to a value of at least 12 characters; no shared default password is used.');
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PRODUCTION_SEED !== 'true') {
+    throw new Error('Production database seeding is disabled. Set ALLOW_PRODUCTION_SEED=true only when explicitly intended.');
+  }
 }
 
 async function main() {
+  assertSeedConfiguration();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [SEED_KEY]);
 
-    console.log('🌱 Starting seed...\n');
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS demo_seed_runs (
+        seed_key varchar PRIMARY KEY,
+        seeded_at timestamptz NOT NULL DEFAULT NOW()
+      )
+    `);
+    const seedRun = await client.query(
+      'SELECT seed_key FROM demo_seed_runs WHERE seed_key = $1',
+      [SEED_KEY],
+    );
+    if (seedRun.rowCount > 0) {
+      await client.query('COMMIT');
+      console.log('Demo data is already seeded; no changes made.');
+      return;
+    }
+
+    const legacySeedData = await client.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM users WHERE email IN ('admin@pharmacy.com', 'employee@pharmacy.com', 'customer@pharmacy.com')
+       ) OR EXISTS (
+         SELECT 1 FROM purchases WHERE "invoiceNumber" LIKE 'INV-2025-%'
+       ) AS found`,
+    );
+    if (legacySeedData.rows[0].found) {
+      throw new Error('Unmarked demo records already exist. Refusing to duplicate them; inspect the database before seeding.');
+    }
+
+    console.log('Starting demo seed...\n');
 
     // ── 1. USERS ──────────────────────────────────────────────────────────
-    const hashedPassword = await bcrypt.hash(DEMO_PASSWORD, SALT_ROUNDS);
+    const hashedPassword = await bcrypt.hash(process.env.DEMO_PASSWORD, SALT_ROUNDS);
 
-    const userResult = await client.query(
+    const insertedAccounts = await client.query(
       `INSERT INTO users (email, password, "firstName", "lastName", role, "isEmailVerified", "isTotpEnabled", "createdAt", "updatedAt")
        VALUES
           ($1, $2, 'Admin', 'User', 'admin', true, false, NOW(), NOW()),
           ($3, $2, 'Jane', 'Employee', 'employee', true, false, NOW(), NOW()),
-          ($4, $2, 'Customer', 'One', 'customer', true, false, NOW(), NOW())
-       ON CONFLICT (email) DO UPDATE SET
-          password = EXCLUDED.password,
-          "firstName" = EXCLUDED."firstName",
-          "lastName" = EXCLUDED."lastName",
-          role = EXCLUDED.role,
-          "isEmailVerified" = EXCLUDED."isEmailVerified",
-          "isTotpEnabled" = EXCLUDED."isTotpEnabled",
-          "updatedAt" = NOW()
+          ($4, $2, 'Alex', 'Employee', 'employee', true, false, NOW(), NOW()),
+          ($5, $2, 'Customer', 'One', 'customer', true, false, NOW(), NOW()),
+          ($6, $2, 'Customer', 'Two', 'customer', true, false, NOW(), NOW()),
+          ($7, $2, 'Customer', 'Three', 'customer', true, false, NOW(), NOW())
+       ON CONFLICT (email) DO NOTHING
        RETURNING id, email, role`,
-      ['admin@pharmacy.com', hashedPassword, 'employee@pharmacy.com', 'customer@pharmacy.com']
+      [
+        'admin@pharmacy.com',
+        hashedPassword,
+        'employee@pharmacy.com',
+        'employee2@pharmacy.com',
+        'customer@pharmacy.com',
+        'customer2@pharmacy.com',
+        'customer3@pharmacy.com',
+      ]
     );
+    if (insertedAccounts.rowCount !== 6) {
+      throw new Error('One or more demo email addresses already exist; refusing to reuse or overwrite those accounts.');
+    }
 
-    const users = userResult.rows;
-    const adminUser = users.find((u) => u.role === 'admin');
-    const employeeUser = users.find((u) => u.role === 'employee');
-    const customerUser = users.find((u) => u.role === 'customer');
+    const accountResult = await client.query(
+      `SELECT id, email, role FROM users
+       WHERE email = ANY($1::varchar[])`,
+      [[
+        'admin@pharmacy.com',
+        'employee@pharmacy.com',
+        'employee2@pharmacy.com',
+        'customer@pharmacy.com',
+        'customer2@pharmacy.com',
+        'customer3@pharmacy.com',
+      ]],
+    );
+    if (accountResult.rowCount !== 6) {
+      throw new Error('Could not resolve all demo accounts; check for conflicting existing users.');
+    }
+    const users = accountResult.rows;
+    const userByEmail = Object.fromEntries(users.map((u) => [u.email, u]));
+    const expectedRoles = {
+      'admin@pharmacy.com': 'admin',
+      'employee@pharmacy.com': 'employee',
+      'employee2@pharmacy.com': 'employee',
+      'customer@pharmacy.com': 'customer',
+      'customer2@pharmacy.com': 'customer',
+      'customer3@pharmacy.com': 'customer',
+    };
+    if (users.some((user) => expectedRoles[user.email] !== user.role)) {
+      throw new Error('A demo email is already registered with a different role; refusing to modify that account.');
+    }
+    const adminUser = userByEmail['admin@pharmacy.com'];
+    const employeeUser = userByEmail['employee@pharmacy.com'];
+    const customerUser = userByEmail['customer@pharmacy.com'];
 
     console.log(`✅ Created ${users.length} users`);
 
@@ -179,7 +273,7 @@ async function main() {
       const res = await client.query(
         `INSERT INTO batches ("productId", "supplierId", "batchNumber", "expiryDate", "receivedQuantity", "quantityOnHand", "quantityReserved", "unitCost", "receivedAt", notes, "createdAt", "updatedAt")
          VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $8, 'Seed batch', NOW(), NOW())
-         ON CONFLICT ("productId", "batchNumber", "expiryDate") DO UPDATE SET
+         ON CONFLICT ("productId", "batchNumber", (COALESCE("expiryDate", DATE '9999-12-31'))) DO UPDATE SET
             "quantityOnHand" = EXCLUDED."quantityOnHand",
             "updatedAt" = NOW()
          RETURNING id`,
@@ -371,13 +465,120 @@ async function main() {
 
     console.log(`✅ Created ${returnIds.length} sale returns`);
 
+    // ── 9. CATALOG ORDERS AND DELIVERY ────────────────────────────────────
+    await client.query(
+      `INSERT INTO delivery_drivers (name, phone, email, "vehicleDescription", "isActive", notes, "createdAt", "updatedAt")
+       VALUES ('Demo Driver', '555-0199', 'driver@example.com', 'Bicycle', true, 'Demo account', NOW(), NOW())
+       ON CONFLICT (name) DO UPDATE SET
+         phone = EXCLUDED.phone,
+         email = EXCLUDED.email,
+         "vehicleDescription" = EXCLUDED."vehicleDescription",
+         "isActive" = EXCLUDED."isActive",
+         "updatedAt" = NOW()
+       RETURNING id`,
+    );
+    const orderProduct = productIds.find((product) => product.sku === 'IBU-200-001');
+    const orderTotal = orderProduct.salePrice * 2;
+    const orderResult = await client.query(
+      `INSERT INTO catalog_orders (
+         "orderNumber", "clientId", "assignedEmployeeId", "deliveryDriverId",
+         status, notes, "paymentMethod", "totalAmount", "createdAt", "updatedAt"
+       )
+       VALUES ('DEMO-ORDER-001', $1, NULL, NULL, 'pending_assignment', 'Demo web order', 'cash', $2, NOW(), NOW())
+       ON CONFLICT ("orderNumber") DO UPDATE SET
+         "clientId" = EXCLUDED."clientId",
+         "assignedEmployeeId" = NULL,
+         "deliveryDriverId" = NULL,
+         status = EXCLUDED.status,
+         notes = EXCLUDED.notes,
+         "paymentMethod" = EXCLUDED."paymentMethod",
+         "totalAmount" = EXCLUDED."totalAmount",
+         "updatedAt" = NOW()
+       RETURNING id`,
+      [customerUser.id, orderTotal],
+    );
+    await client.query(
+      `INSERT INTO catalog_order_items ("orderId", "productId", quantity, "unitPrice", "lineTotal", "createdAt", "updatedAt")
+       SELECT $1, $2, 2, $3, $4, NOW(), NOW()
+       WHERE NOT EXISTS (
+         SELECT 1 FROM catalog_order_items WHERE "orderId" = $1 AND "productId" = $2
+       )`,
+      [orderResult.rows[0].id, orderProduct.id, orderProduct.salePrice, orderTotal],
+    );
+
+    // ── 10. MESSAGES AND NOTIFICATIONS ───────────────────────────────────
+    await client.query(
+      `INSERT INTO chat_messages ("senderId", "recipientId", body, "createdAt")
+       VALUES
+         ($1, $2, 'Welcome! How can we help with your order?', NOW()),
+         ($3, $1, 'I would like to ask about my order.', NOW())`,
+      [employeeUser.id, customerUser.id, customerUser.id],
+    );
+    await client.query(
+      `INSERT INTO broadcast_messages ("senderId", title, body, "audienceRoles", "createdAt")
+       VALUES ($1, 'Welcome to the pharmacy workspace', 'Demo announcement for the pharmacy team.', $2, NOW())`,
+      [adminUser.id, ['admin', 'employee']],
+    );
+    await client.query(
+      `INSERT INTO notifications ("userId", type, severity, title, body, metadata, "dedupeKey", "isRead", "isResolved", "createdAt")
+       VALUES
+         ($1, 'order', 'info', 'Order received', 'Your demo order has been received.', $2, 'demo:customer-order', false, false, NOW()),
+         ($3, 'system', 'success', 'Demo data is ready', 'The sample pharmacy workspace is ready to explore.', $4, 'demo:staff-ready', false, false, NOW()),
+         ($5, 'low_stock', 'warning', 'Sample low-stock alert', 'Review the inventory dashboard for the demo alert.', $6, 'demo:low-stock', false, false, NOW())`,
+      [
+        customerUser.id,
+        JSON.stringify({ orderNumber: 'DEMO-ORDER-001' }),
+        employeeUser.id,
+        JSON.stringify({ source: 'demo-seed' }),
+        adminUser.id,
+        JSON.stringify({ source: 'demo-seed' }),
+      ],
+    );
+
+    // ── 11. MEETINGS AND CALL HISTORY ─────────────────────────────────────
+    const meetingResult = await client.query(
+      `INSERT INTO meetings (title, agenda, "scheduledStartAt", "durationMinutes", state, "hostId", "createdAt", "updatedAt")
+       VALUES ('Demo team check-in', 'Review inventory and customer orders.', NOW() + INTERVAL '1 day', 30, 'scheduled', $1, NOW(), NOW())
+       RETURNING id`,
+      [adminUser.id],
+    );
+    const meetingId = meetingResult.rows[0].id;
+    await client.query(
+      `INSERT INTO meeting_participants ("meetingId", "userId", role, status, "invitedById", "createdAt", "updatedAt")
+       VALUES
+         ($1, $2, 'host', 'accepted', $2, NOW(), NOW()),
+         ($1, $3, 'invitee', 'invited', $2, NOW(), NOW())`,
+      [meetingId, adminUser.id, employeeUser.id],
+    );
+    await client.query(
+      `INSERT INTO meeting_notes ("meetingId", "authorId", content, "createdAt", "updatedAt")
+       VALUES ($1, $2, 'Demo agenda: review stock levels, incoming purchases, and customer orders.', NOW(), NOW())`,
+      [meetingId, adminUser.id],
+    );
+
+    const callResult = await client.query(
+      `INSERT INTO call_sessions (type, status, "callerId", "receiverId", "startedAt", "endedAt", "durationSeconds", "endedReason", "createdAt", "updatedAt")
+       VALUES ('voice', 'ended', $1, $2, NOW() - INTERVAL '10 minutes', NOW() - INTERVAL '9 minutes', 60, 'completed', NOW(), NOW())
+       RETURNING id`,
+      [employeeUser.id, adminUser.id],
+    );
+    await client.query(
+      `INSERT INTO call_participants ("callId", "userId", role, "joinedAt", "leftAt", "microphoneMuted", "cameraEnabled", "createdAt", "updatedAt")
+       VALUES
+         ($1, $2, 'caller', NOW() - INTERVAL '10 minutes', NOW() - INTERVAL '9 minutes', false, false, NOW(), NOW()),
+         ($1, $3, 'receiver', NOW() - INTERVAL '10 minutes', NOW() - INTERVAL '9 minutes', false, false, NOW(), NOW())`,
+      [callResult.rows[0].id, employeeUser.id, adminUser.id],
+    );
+
+    await client.query(
+      'INSERT INTO demo_seed_runs (seed_key) VALUES ($1)',
+      [SEED_KEY],
+    );
     await client.query('COMMIT');
 
     console.log('\n🎉 Seed data created successfully!');
-    console.log('\n📋 Test accounts:');
-    console.log(`   Admin:    admin@pharmacy.com    / ${DEMO_PASSWORD}`);
-    console.log(`   Employee: employee@pharmacy.com / ${DEMO_PASSWORD}`);
-    console.log(`   Customer: customer@pharmacy.com / ${DEMO_PASSWORD}`);
+    console.log('Demo accounts: admin@pharmacy.com, employee@pharmacy.com, employee2@pharmacy.com, customer@pharmacy.com, customer2@pharmacy.com, customer3@pharmacy.com');
+    console.log('Use the DEMO_PASSWORD value supplied to this command for each demo account.');
 
   } catch (error) {
     await client.query('ROLLBACK');

@@ -71,3 +71,4 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Legacy course project folders
 csis-279/
+.neon

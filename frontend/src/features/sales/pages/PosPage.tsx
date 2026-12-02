@@ -2,6 +2,7 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from 'react';
@@ -36,6 +37,9 @@ export function PosPage() {
   const [sales, setSales] = useState<SaleSummary[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [barcodeValue, setBarcodeValue] = useState('');
+  const [barcodeLoading, setBarcodeLoading] = useState(false);
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
   const deferredSearch = useDeferredValue(searchTerm);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('cash');
   const [saleLookupId, setSaleLookupId] = useState('');
@@ -145,6 +149,39 @@ export function PosPage() {
         },
       ];
     });
+  }
+
+  async function handleBarcodeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const barcode = barcodeValue.trim();
+
+    if (!barcode) {
+      return;
+    }
+
+    setBarcodeLoading(true);
+    setError('');
+
+    try {
+      const matches = await inventoryService.listProducts(barcode);
+      const product = matches.find(
+        (candidate) =>
+          candidate.barcode?.trim().toLowerCase() === barcode.toLowerCase(),
+      );
+
+      if (!product) {
+        setError(`No active product matches barcode "${barcode}".`);
+        return;
+      }
+
+      addToCart(product);
+    } catch (barcodeError) {
+      setError(getErrorMessage(barcodeError, 'Unable to look up that barcode.'));
+    } finally {
+      setBarcodeValue('');
+      setBarcodeLoading(false);
+      barcodeInputRef.current?.focus();
+    }
   }
 
   function changeQuantity(productId: string, value: string) {
@@ -309,6 +346,25 @@ export function PosPage() {
               onChange={(event) => setSearchTerm(event.target.value)}
             />
           </div>
+
+          <form className="workspace-inline-form pos-barcode-form" onSubmit={handleBarcodeSubmit}>
+            <input
+              ref={barcodeInputRef}
+              className="workspace-search"
+              aria-label="Scan or enter product barcode"
+              placeholder="Scan or enter product barcode"
+              autoComplete="off"
+              value={barcodeValue}
+              onChange={(event) => setBarcodeValue(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="workspace-secondary-action"
+              disabled={barcodeLoading || busy || !barcodeValue.trim()}
+            >
+              {barcodeLoading ? 'Looking up…' : 'Add by barcode'}
+            </button>
+          </form>
 
           <div className="product-card-grid">
             {products.map((product) => (

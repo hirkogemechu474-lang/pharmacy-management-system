@@ -153,12 +153,13 @@ export function AppShell({
           </div>
           <button
             type="button"
-            className="workspace-icon-button"
+            className="workspace-icon-button workspace-logout-button"
             onClick={() => navigate('/auth/logout')}
             aria-label="Sign out"
             title="Sign out"
           >
             <LogoutIcon className="workspace-mini-icon" />
+            <span>Sign out</span>
           </button>
         </div>
       </aside>

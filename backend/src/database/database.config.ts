@@ -31,6 +31,17 @@ import {
           throw new Error('DATABASE_SYNCHRONIZE must be false in production.');
         }
 
+        const databaseUrl = config.get<string>('DATABASE_URL')?.trim();
+        if (databaseUrl) {
+          return {
+            type: 'postgres' as const,
+            url: databaseUrl,
+            ssl: useSsl ? { rejectUnauthorized: false } : false,
+            autoLoadEntities: true,
+            synchronize,
+          };
+        }
+
         return {
           type: 'postgres' as const,
           host: getRequiredString(config, 'DATABASE_HOST'),

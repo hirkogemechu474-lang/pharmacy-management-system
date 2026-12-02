@@ -1,12 +1,6 @@
 const REQUIRED_RUNTIME_KEYS = [
   'NODE_ENV',
-  'PORT',
   'HOST',
-  'DATABASE_HOST',
-  'DATABASE_PORT',
-  'DATABASE_USER',
-  'DATABASE_PASSWORD',
-  'DATABASE_NAME',
   'DATABASE_SYNCHRONIZE',
   'JWT_ACCESS_SECRET',
   'JWT_REFRESH_SECRET',
@@ -82,8 +76,32 @@ export function validateEnvironment(config: Record<string, unknown>) {
     requireValue(config, key);
   }
 
-  validateInteger(requireValue(config, 'PORT'), 'PORT');
-  validateInteger(requireValue(config, 'DATABASE_PORT'), 'DATABASE_PORT');
+  validateInteger(
+    typeof config.PORT === 'string' && config.PORT.trim()
+      ? config.PORT
+      : '3000',
+    'PORT',
+  );
+
+  const databaseUrl =
+    typeof config.DATABASE_URL === 'string' && config.DATABASE_URL.trim();
+  const hasLegacyDatabaseConfig =
+    typeof config.DATABASE_HOST === 'string' &&
+    config.DATABASE_HOST.trim() &&
+    typeof config.DATABASE_PORT === 'string' &&
+    config.DATABASE_PORT.trim() &&
+    typeof config.DATABASE_USER === 'string' &&
+    config.DATABASE_USER.trim() &&
+    typeof config.DATABASE_PASSWORD === 'string' &&
+    config.DATABASE_PASSWORD.trim() &&
+    typeof config.DATABASE_NAME === 'string' &&
+    config.DATABASE_NAME.trim();
+
+  if (!databaseUrl && !hasLegacyDatabaseConfig) {
+    throw new Error(
+      'DATABASE_URL or the legacy DATABASE_* PostgreSQL variables are required.',
+    );
+  }
   validateUrl(requireValue(config, 'FRONTEND_URL'), 'FRONTEND_URL');
 
   if (

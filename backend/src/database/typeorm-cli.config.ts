@@ -68,6 +68,8 @@ const useSsl = parseOptionalBooleanConfig(
   'DATABASE_SSL',
 );
 
+const databaseUrl = process.env.DATABASE_URL?.trim();
+
 function requireEnv(key: string) {
   const value = process.env[key];
 
@@ -90,12 +92,16 @@ function requireEnvNumber(key: string) {
 
 export default new DataSource({
   type: 'postgres',
-  host: requireEnv('DATABASE_HOST'),
-  port: requireEnvNumber('DATABASE_PORT'),
-  username: requireEnv('DATABASE_USER'),
-  password: requireEnv('DATABASE_PASSWORD'),
-  database: requireEnv('DATABASE_NAME'),
-  ssl: useSsl ? { rejectUnauthorized: true } : false,
+  ...(databaseUrl
+    ? { url: databaseUrl }
+    : {
+        host: requireEnv('DATABASE_HOST'),
+        port: requireEnvNumber('DATABASE_PORT'),
+        username: requireEnv('DATABASE_USER'),
+        password: requireEnv('DATABASE_PASSWORD'),
+        database: requireEnv('DATABASE_NAME'),
+      }),
+  ssl: useSsl ? { rejectUnauthorized: false } : false,
   synchronize: false,
   entities: [
     User,
