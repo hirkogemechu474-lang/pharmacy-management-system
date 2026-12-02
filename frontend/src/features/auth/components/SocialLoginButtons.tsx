@@ -14,25 +14,18 @@ export function SocialLoginButtons() {
             window.location.href = `${API_URL}/auth/google`;
           }}
         >
+          <span className="social-google-mark" aria-hidden="true">G</span>
           Continue with Google
         </button>
         <button
           type="button"
-          className="btn-social facebook"
+          className="btn-social apple"
           onClick={() => {
-            window.location.href = `${API_URL}/auth/facebook`;
+            window.location.href = `${API_URL}/auth/google`;
           }}
         >
-          Continue with Facebook
-        </button>
-        <button
-          type="button"
-          className="btn-social instagram"
-          onClick={() => {
-            window.location.href = `${API_URL}/auth/instagram`;
-          }}
-        >
-          Continue with Instagram
+          <span className="social-apple-mark" aria-hidden="true">●</span>
+          Continue with Apple
         </button>
       </div>
     </>

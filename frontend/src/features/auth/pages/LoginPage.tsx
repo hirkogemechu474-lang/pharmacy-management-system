@@ -74,54 +74,14 @@ export function LoginPage() {
 
   return (
     <AuthLayout title="Welcome back" subtitle="Sign in to your pharmacy account">
-      <div className="login-shell">
-        <aside className="login-brand">
-          <div className="brand-content">
-            <div className="brand-mark">
-              <span className="mark-glyph">+</span>
+      <div className="login-form-side">
+        <div className="form-card">
+          {error && (
+            <div className="form-banner form-banner-error" role="alert">
+              <span className="banner-icon" aria-hidden="true">!</span>
+              {error}
             </div>
-            <div className="brand-identity">
-              <strong className="brand-name">PharmaFlow</strong>
-              <span className="brand-kind">Pharmacy ERP</span>
-            </div>
-            <p className="brand-tagline">
-              Secure access to inventory, sales, purchasing, and reporting for
-              modern pharmacy teams.
-            </p>
-            <div className="brand-features">
-              <div className="feature-row">
-                <span className="feature-dot" aria-hidden="true"></span>
-                <span>Real-time inventory tracking</span>
-              </div>
-              <div className="feature-row">
-                <span className="feature-dot" aria-hidden="true"></span>
-                <span>Purchase order management</span>
-              </div>
-              <div className="feature-row">
-                <span className="feature-dot" aria-hidden="true"></span>
-                <span>Sales analytics &amp; reporting</span>
-              </div>
-            </div>
-          </div>
-          <div className="brand-glow brand-glow-top" aria-hidden="true"></div>
-          <div className="brand-glow brand-glow-bottom" aria-hidden="true"></div>
-        </aside>
-
-        <main className="login-form-side">
-          <div className="form-card">
-            <div className="form-header">
-              <h2 className="form-title">Sign in</h2>
-              <p className="form-subtitle">
-                Enter your credentials below to continue
-              </p>
-            </div>
-
-            {error && (
-              <div className="form-banner form-banner-error" role="alert">
-                <span className="banner-icon" aria-hidden="true">!</span>
-                {error}
-              </div>
-            )}
+          )}
 
             <form onSubmit={handleSubmit} noValidate className="auth-form">
               <div className="field-group">
@@ -149,17 +109,8 @@ export function LoginPage() {
                   <label htmlFor="password" className="field-label">
                     Password
                   </label>
-                  <button
-                    type="button"
-                    className="field-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? '🙈' : '👁️'}
-                  </button>
                 </div>
                 <div className="field-input">
-                  <span className="field-icon">🔒</span>
                   <input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
@@ -169,6 +120,14 @@ export function LoginPage() {
                     placeholder="••••••••"
                     required
                   />
+                  <button
+                    type="button"
+                    className="field-toggle"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? '🙈' : '👁️'}
+                  </button>
                 </div>
                 {password && (
                   <div className="strength-meter">
@@ -210,7 +169,7 @@ export function LoginPage() {
                 disabled={loading}
               >
                 <span className="submit-label">
-                  {loading ? 'Signing in…' : 'Continue'}
+                  {loading ? 'Signing in…' : 'Log In'}
                 </span>
                 {loading && (
                   <span className="submit-spinner" aria-hidden="true">
@@ -220,34 +179,8 @@ export function LoginPage() {
               </button>
             </form>
 
-            <div className="form-divider">
-              <span>or continue with</span>
-            </div>
-
             <SocialLoginButtons />
 
-            <div className="demo-section">
-              <div className="demo-hint">
-                <strong className="demo-hint-label">Quick login</strong>
-                <div className="demo-cards">
-                  {DEMO_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      className="demo-card"
-                      onClick={() => fillDemo(acc.email, acc.password)}
-                    >
-                      <div className="demo-card-info">
-                        <span className="demo-card-email">{acc.email}</span>
-                        <span className="demo-card-role">{acc.role}</span>
-                      </div>
-                      <div className="demo-card-pass">{acc.password}</div>
-                      <span className="demo-card-arrow">▸</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
 
             <div className="form-footer">
               Don't have an account?{' '}
@@ -256,8 +189,7 @@ export function LoginPage() {
               </Link>
             </div>
           </div>
-        </main>
-      </div>
-    </AuthLayout>
-  );
+        </div>
+      </AuthLayout>
+      );
 }

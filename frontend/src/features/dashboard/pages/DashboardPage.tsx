@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { AppShell } from '../../../shared/components/AppShell';
 import { MetricCard } from '../../../shared/components/MetricCard';
 import { TrendLineChart } from '../../../shared/components/charts/TrendLineChart';
-import { HorizontalBarChart } from '../../../shared/components/charts/HorizontalBarChart';
 import { useAuth } from '../../auth/hooks/useAuth';
 import { useAnalyticsAutoRefresh } from '../../realtime/hooks/useAnalyticsAutoRefresh';
 import { dashboardService } from '../services/dashboard.service';
 import type { DashboardOverview } from '../types/dashboard.types';
 import {
   formatCurrency,
-  formatDate,
+  formatDateTime,
   formatRole,
   getErrorMessage,
 } from '../../../shared/utils/format';
@@ -100,7 +99,11 @@ export function DashboardPage() {
   const displayName =
     `${user.firstName} ${user.lastName}`.trim() || user.email.split('@')[0];
   const isAdmin = user.role === 'admin';
-  const productHighlights = overview?.featuredProducts ?? overview?.catalogHighlights ?? [];
+  const topProducts = overview?.topProducts ?? [];
+  const topProductMax = Math.max(
+    ...topProducts.map((product) => product.quantitySold),
+    1,
+  );
 
   return (
     <AppShell
@@ -108,7 +111,7 @@ export function DashboardPage() {
       pageSubtitle={`Welcome, ${displayName}. ${formatRole(user.role)} workspace overview.`}
       actions={
         <select
-          className="workspace-select"
+          className="workspace-select dashboard-range-select"
           value={rangeDays}
           onChange={(event) => setRangeDays(Number(event.target.value))}
         >
@@ -126,6 +129,7 @@ export function DashboardPage() {
         {(overview?.metrics ?? []).map((metric) => (
           <MetricCard
             key={metric.id}
+            id={metric.id}
             label={metric.label}
             value={metric.value}
             helper={metric.helper}
@@ -143,9 +147,10 @@ export function DashboardPage() {
         <article className="surface-card surface-card-wide">
           <div className="surface-card-header">
             <div>
-              <span className="surface-card-eyebrow">Overview</span>
-              <h2>Sales performance</h2>
+              <span className="surface-card-eyebrow">Pharmacy performance</span>
+              <h2>Sales analytics</h2>
             </div>
+            <span className="dashboard-period-label">Last {rangeDays} days</span>
           </div>
           {overview ? (
             <TrendLineChart
@@ -164,117 +169,85 @@ export function DashboardPage() {
         <article className="surface-card">
           <div className="surface-card-header">
             <div>
-              <span className="surface-card-eyebrow">
-                Top Sellers
-              </span>
-              <h2>Top products</h2>
+              <h2>Top Selling</h2>
             </div>
+            <button type="button" className="dashboard-period-button">
+              This Month⌄
+            </button>
           </div>
 
-          {productHighlights.length ? (
-            <div className="product-highlight-list">
-              {productHighlights.slice(0, 5).map((product) => (
-                <div key={product.id} className="product-highlight-item">
-                  <div className="product-highlight-badge">{product.name.charAt(0)}</div>
-                  <div className="product-highlight-copy">
-                    <strong>{product.name}</strong>
-                    <span>{product.categoryName ?? product.sku}</span>
+          {topProducts.length ? (
+            <div className="dashboard-top-selling">
+              <div className="dashboard-selling-grid">
+              {topProducts.slice(0, 5).map((product) => (
+                <div key={product.id} className="dashboard-selling-column">
+                  <div
+                    className="dashboard-selling-bar"
+                    style={{
+                      height: `${(product.quantitySold / topProductMax) * 100}%`,
+                    }}
+                    title={`${product.productName}: ${product.quantitySold} units sold`}
+                  >
+                    <span>{product.quantitySold}</span>
                   </div>
-                  <div className="product-highlight-meta">
-                    <strong>{formatCurrency(product.salePrice)}</strong>
-                    <span>{product.availableQuantity} on hand</span>
-                  </div>
+                  <small title={product.productName}>{product.productName.slice(0, 7)}</small>
                 </div>
               ))}
-            </div>
-          ) : (
-            <div className="surface-empty">No product insights available yet.</div>
-          )}
-        </article>
-      </section>
-
-      <section className="workspace-grid workspace-grid-three">
-        <>
-          <article className="surface-card">
-            <div className="surface-card-header">
-              <div>
-                <span className="surface-card-eyebrow">Expiry Alerts</span>
-                <h2>Expiring soon</h2>
               </div>
-            </div>
-            {overview?.expiringSoon?.length ? (
-              <div className="list-card">
-                {overview.expiringSoon.map((item) => (
-                  <div key={item.id} className="list-row">
-                    <div>
-                      <strong>{item.productName}</strong>
-                      <span>
-                        Batch {item.batchNumber} · {formatDate(item.expiryDate)}
-                      </span>
-                    </div>
-                    <div className="list-row-meta">
-                      <strong>{item.onHand}</strong>
-                      <span>{item.daysRemaining}d left</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="surface-empty">No expiring batches right now.</div>
-            )}
-          </article>
-
-          <article className="surface-card">
-            <div className="surface-card-header">
-              <div>
-                <span className="surface-card-eyebrow">Stock Health</span>
-                <h2>Low stock alerts</h2>
-              </div>
-            </div>
-            {overview?.lowStock?.length ? (
-              <HorizontalBarChart
-                items={overview.lowStock.map((item) => ({
-                  label: item.productName,
-                  value: item.availableQuantity,
-                  helper: `${item.sku} · ${item.unit}`,
-                }))}
-                color="green"
-              />
-            ) : (
-              <div className="surface-empty">Inventory is well stocked.</div>
-            )}
-          </article>
-        </>
-
-        <article className="surface-card">
-          <div className="surface-card-header">
-            <div>
-              <span className="surface-card-eyebrow">Recent Activity</span>
-              <h2>Latest transactions</h2>
-            </div>
-          </div>
-
-          {overview?.recentTransactions?.length ? (
-            <div className="transaction-list">
-              {overview.recentTransactions.map((transaction) => (
-                <div key={transaction.id} className="transaction-row">
-                  <div>
-                    <strong>{transaction.title}</strong>
-                    <span>
-                      {transaction.subtitle} · {formatDate(transaction.date)}
-                    </span>
-                  </div>
-                  <strong>{formatCurrency(transaction.amount)}</strong>
-                </div>
-              ))}
             </div>
           ) : (
             <div className="surface-empty">
-              No recent transactions yet.
+              {loading ? 'Loading sales data…' : 'No product sales in this date range.'}
             </div>
           )}
         </article>
       </section>
+
+      <article className="surface-card dashboard-orders-card">
+        <div className="surface-card-header">
+          <div>
+            <span className="surface-card-eyebrow">Inventory &amp; sales</span>
+            <h2>Recent pharmacy activity</h2>
+          </div>
+          <Link to="/reports" className="dashboard-period-button">View reports</Link>
+        </div>
+        {overview?.recentTransactions?.length ? (
+          <div className="table-card dashboard-orders-table">
+            <table className="workspace-table">
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>Activity</th>
+                  <th>Value</th>
+                  <th>Items</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.recentTransactions.slice(0, 5).map((transaction) => (
+                  <tr key={transaction.id}>
+                    <td><strong>#{transaction.id.slice(0, 8).toUpperCase()}</strong></td>
+                    <td>
+                      <span className={`dashboard-activity-kind ${transaction.kind}`}>
+                        {transaction.kind}
+                      </span>
+                      <span className="dashboard-activity-title">{transaction.title}</span>
+                      <span className="workspace-table-subcopy"> · {transaction.subtitle}</span>
+                    </td>
+                    <td>{formatCurrency(transaction.amount)}</td>
+                    <td>{transaction.itemCount}</td>
+                    <td>{formatDateTime(transaction.date)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="surface-empty">
+            {loading ? 'Loading pharmacy activity…' : 'No recent pharmacy activity yet.'}
+          </div>
+        )}
+      </article>
 
       {isAdmin ? <AdminUserManagementSection /> : null}
     </AppShell>

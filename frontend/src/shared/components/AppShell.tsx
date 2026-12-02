@@ -14,6 +14,7 @@ import {
   ChevronDownIcon,
   LogoIcon,
   LogoutIcon,
+  MenuIcon,
   ShieldIcon,
   UserIcon,
 } from './AppIcons';
@@ -47,12 +48,26 @@ export function AppShell({
   } = useRealtime();
   const navigate = useNavigate();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   if (!user) {
     return null;
   }
 
   const navigation = getNavigationForRole(user.role);
+  const navigationSections = navigation.reduce<
+    Array<{ title: string; items: typeof navigation }>
+  >((sections, item) => {
+    let section = sections.find((candidate) => candidate.title === item.section);
+
+    if (!section) {
+      section = { title: item.section, items: [] };
+      sections.push(section);
+    }
+
+    section.items.push(item);
+    return sections;
+  }, []);
   const isCustomer = user.role === 'customer';
   const displayName =
     `${user.firstName} ${user.lastName}`.trim() || user.email.split('@')[0];
@@ -62,41 +77,71 @@ export function AppShell({
 
   return (
     <div className={`workspace-shell${isCustomer ? ' client-shell' : ''}`}>
-      <aside className="workspace-sidebar">
+      {mobileNavOpen ? (
+        <button
+          type="button"
+          className="workspace-mobile-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      ) : null}
+      <aside className={`workspace-sidebar${mobileNavOpen ? ' mobile-open' : ''}`}>
+        <div className="workspace-brand-glow-top" aria-hidden="true" />
+        <div className="workspace-brand-glow-bottom" aria-hidden="true" />
         <div className="workspace-brand">
-          <LogoIcon className="workspace-logo-mark" />
-          <div>
-            <div className="workspace-logo-text">PharmaFlow</div>
-            <div className="workspace-logo-subtitle">
-              {isCustomer ? 'Pharmacy Delivery' : 'Pharmacy ERP System'}
-            </div>
+          <div className="workspace-brand-mark">
+            <span className="workspace-mark-glyph">+</span>
+          </div>
+          <div className="workspace-brand-identity">
+            <strong className="workspace-brand-name">PharmaFlow</strong>
+            <span className="workspace-brand-kind">Pharmacy ERP</span>
+          </div>
+          <div className="workspace-brand-tagline">
+            Secure access to inventory, sales, purchasing, and reporting
           </div>
         </div>
 
         <nav className="workspace-nav" aria-label="Primary navigation">
-          {navigation.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `workspace-nav-link${isActive ? ' active' : ''}`
-              }
-            >
-              {item.icon}
-              <span>{item.label}</span>
-              {item.to === '/messages' && unreadMessagingCount ? (
-                <span className="workspace-nav-badge" aria-label="Unread messages">
-                  {unreadMessagingCount > 9 ? '9+' : unreadMessagingCount}
-                </span>
-              ) : null}
-              {item.to === '/notifications' && unreadNotificationCount ? (
-                <span className="workspace-nav-badge" aria-label="Unread notifications">
-                  {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                </span>
-              ) : null}
-            </NavLink>
+          {navigationSections.map((section) => (
+            <div className="workspace-nav-section" key={section.title}>
+              <span className="workspace-nav-section-title">{section.title}</span>
+              {section.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `workspace-nav-link${isActive ? ' active' : ''}`
+                  }
+                  onClick={() => setMobileNavOpen(false)}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.to === '/messages' && unreadMessagingCount ? (
+                    <span className="workspace-nav-badge" aria-label="Unread messages">
+                      {unreadMessagingCount > 9 ? '9+' : unreadMessagingCount}
+                    </span>
+                  ) : null}
+                  {item.to === '/notifications' && unreadNotificationCount ? (
+                    <span className="workspace-nav-badge" aria-label="Unread notifications">
+                      {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                    </span>
+                  ) : null}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
+
+        <div className="workspace-sidebar-stats">
+          <div className="workspace-stat">
+            <strong>98%</strong>
+            <span>Stock health</span>
+          </div>
+          <div className="workspace-stat">
+            <strong>24/7</strong>
+            <span>Secure access</span>
+          </div>
+        </div>
 
         <div className="workspace-sidebar-footer">
           <div className="workspace-user-chip">
@@ -119,14 +164,36 @@ export function AppShell({
 
       <main className="workspace-main">
         <header className="workspace-topbar">
-          <div>
+          <div className="workspace-topbar-left">
+            <button
+              type="button"
+              className="workspace-mobile-menu"
+              aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((current) => !current)}
+            >
+              <MenuIcon className="workspace-mini-icon" />
+            </button>
             {!isCustomer ? (
               <div className="workspace-page-eyebrow">Pharma & Analytics</div>
             ) : null}
-            <h1>{pageTitle}</h1>
-            {pageSubtitle ? (
-              <p className="workspace-page-subtitle">{pageSubtitle}</p>
-            ) : null}
+            <div className="workspace-topbar-title">
+              <h1>{pageTitle}</h1>
+              {pageSubtitle ? (
+                <p className="workspace-page-subtitle">{pageSubtitle}</p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="workspace-search-shell" role="search">
+            <span aria-hidden="true">☰</span>
+            <input
+              className="workspace-global-search"
+              type="search"
+              placeholder="Search"
+              aria-label="Search workspace"
+            />
+            <span className="workspace-search-shortcut" aria-hidden="true">⌕</span>
           </div>
 
           <div className="workspace-topbar-right">
