@@ -43,6 +43,17 @@ export function parseBooleanConfig(value: string, key: string) {
   throw new Error(`${key} must be either "true" or "false".`);
 }
 
+export function parseOptionalBooleanConfig(
+  value: string | undefined,
+  key: string,
+) {
+  if (value === undefined || !value.trim()) {
+    return false;
+  }
+
+  return parseBooleanConfig(value, key);
+}
+
 function parseAllowedOrigins(rawValue: string) {
   const origins = rawValue
     .split(',')

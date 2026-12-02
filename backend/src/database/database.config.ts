@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import {
   getRequiredNumber,
   getRequiredString,
+  parseOptionalBooleanConfig,
   parseBooleanConfig,
 } from '../config/env';
 
@@ -21,6 +22,10 @@ import {
           getRequiredString(config, 'DATABASE_SYNCHRONIZE'),
           'DATABASE_SYNCHRONIZE',
         );
+        const useSsl = parseOptionalBooleanConfig(
+          config.get<string>('DATABASE_SSL'),
+          'DATABASE_SSL',
+        );
 
         if (nodeEnv === 'production' && synchronize) {
           throw new Error('DATABASE_SYNCHRONIZE must be false in production.');
@@ -33,6 +38,7 @@ import {
           username: getRequiredString(config, 'DATABASE_USER'),
           password: getRequiredString(config, 'DATABASE_PASSWORD'),
           database: getRequiredString(config, 'DATABASE_NAME'),
+          ssl: useSsl ? { rejectUnauthorized: true } : false,
           autoLoadEntities: true,
           synchronize,
         };

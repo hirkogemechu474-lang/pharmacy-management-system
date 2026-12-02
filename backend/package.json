@@ -9,6 +9,8 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "migration:run": "typeorm migration:run -d dist/database/typeorm-cli.config.js",
+    "deploy": "npm run migration:run && npm run start:prod",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",

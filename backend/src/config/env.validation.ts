@@ -115,6 +115,14 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error('DATABASE_SYNCHRONIZE must be either "true" or "false".');
   }
 
+  if (
+    typeof config.DATABASE_SSL === 'string' &&
+    config.DATABASE_SSL.trim() &&
+    !['true', 'false'].includes(config.DATABASE_SSL.trim().toLowerCase())
+  ) {
+    throw new Error('DATABASE_SSL must be either "true" or "false".');
+  }
+
   if (isProduction && synchronize === 'true') {
     throw new Error('DATABASE_SYNCHRONIZE must be false in production.');
   }

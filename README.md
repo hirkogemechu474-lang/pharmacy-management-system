@@ -117,6 +117,17 @@ Containerized startup:
 docker compose up --build
 ```
 
+## Free-tier deployment
+
+The app can be deployed as a Vercel static frontend, a Render Docker API, and a Neon PostgreSQL database. The repository includes `frontend/vercel.json` for client-side route fallback and `render.yaml` for the API service.
+
+1. Create a Neon PostgreSQL project. In the Render Blueprint setup, provide the database host, port (`5432`), database name, role, and password from Neon. Use the direct (non-pooled) host for TypeORM migrations. TLS is enabled with `DATABASE_SSL=true`.
+2. In Render, create a Blueprint from this repository and branch `main`. Set `FRONTEND_URL`, `ALLOWED_ORIGINS`, and `FRONTEND_RESET_PASSWORD_URL` to the Vercel app origin and reset-password path. Render runs TypeORM migrations before starting the API.
+3. In Vercel, import the repository with `frontend` as the Root Directory. Set `VITE_API_URL` to the Render API URL ending in `/api`; set `VITE_SOCKET_URL` to the same API origin without `/api`. Redeploy after setting these build-time variables.
+4. Update the Render frontend URL and allowed origin values to the final Vercel domain.
+
+Set secrets in the hosting providers, not in Git or chat. Free services may sleep when idle, and the API's local recording storage is ephemeral on free instances. The development seed script is not run automatically in production; create real accounts and inventory through the application rather than publishing its demo credentials.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

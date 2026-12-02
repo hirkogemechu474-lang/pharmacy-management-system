@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { DataSource } from 'typeorm';
+import { parseOptionalBooleanConfig } from '../config/env';
 import { User } from '../features/users/entities/user.entity';
 import { Batch } from '../features/inventory/batches/entities/batch.entity';
 import { Category } from '../features/inventory/categories/entities/category.entity';
@@ -62,6 +63,11 @@ function loadEnvFile() {
 
 loadEnvFile();
 
+const useSsl = parseOptionalBooleanConfig(
+  process.env.DATABASE_SSL,
+  'DATABASE_SSL',
+);
+
 function requireEnv(key: string) {
   const value = process.env[key];
 
@@ -89,6 +95,7 @@ export default new DataSource({
   username: requireEnv('DATABASE_USER'),
   password: requireEnv('DATABASE_PASSWORD'),
   database: requireEnv('DATABASE_NAME'),
+  ssl: useSsl ? { rejectUnauthorized: true } : false,
   synchronize: false,
   entities: [
     User,
