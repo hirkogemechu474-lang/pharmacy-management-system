@@ -77,6 +77,12 @@ The images below were captured from the running local platform.
 - Video calls and meetings are treated as first-class collaboration features, not separate prototypes.
 - The UI is responsive across desktop and mobile, with polished cards, tables, empty states, forms, focus states, and navigation.
 
+### Inventory CSV import
+
+Staff can download a CSV template from Inventory Management and preview up to 500 rows (2 MB maximum) before importing. The required columns are `sku`, `name`, and `salePrice`. Optional columns are `barcode`, `description`, `unit`, `category`, `quantity`, `batchNumber`, `expiryDate`, `unitCost`, `supplier`, and `doesNotExpire`.
+
+Rows are matched by SKU: supplied product details update existing products, while blank optional details are preserved. A blank quantity imports the product without stock. Positive quantities require a batch number and unit cost, plus an expiry date for products that expire. Stock quantities are added through purchase records, never substituted for current stock. Categories and suppliers named in the file are created when they do not already exist. The server applies the entire import in one transaction, so validation or database errors roll back the whole file.
+
 ## Architecture
 
 PharmaFlow is organized as two applications:

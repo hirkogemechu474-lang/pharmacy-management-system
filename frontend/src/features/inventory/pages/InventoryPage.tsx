@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import { AppShell } from '../../../shared/components/AppShell';
 import { useRealtimeEvent } from '../../realtime/hooks/useRealtimeEvent';
 import { realtimeEvent } from '../../realtime/types/realtime.types';
@@ -13,6 +20,11 @@ import {
   formatDate,
   getErrorMessage,
 } from '../../../shared/utils/format';
+import type { InventoryImportResult } from '../services/inventory.service';
+import {
+  parseInventoryCsv,
+  type InventoryImportRow,
+} from '../utils/inventory-csv';
 
 interface ProductFormState {
   id?: string;
@@ -62,8 +74,15 @@ export function InventoryPage() {
   );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const [flashMessage, setFlashMessage] = useState('');
+  const [importFileName, setImportFileName] = useState('');
+  const [importRows, setImportRows] = useState<InventoryImportRow[]>([]);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [importResult, setImportResult] = useState<InventoryImportResult | null>(null);
+  const importFileInputRef = useRef<HTMLInputElement>(null);
 
   function resolveCategoryId(categoryData: Category[], currentCategoryId: string) {
     return categoryData.some((category) => category.id === currentCategoryId)
@@ -294,6 +313,99 @@ export function InventoryPage() {
     }
   }
 
+  async function handleImportFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    setError('');
+    setFlashMessage('');
+    setImportResult(null);
+    setImportFileName(file.name);
+    setImportRows([]);
+    setImportErrors([]);
+    setImportWarnings([]);
+
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      setImportErrors(['Choose a .csv file.']);
+      return;
+    }
+    if (file.size > 2_000_000) {
+      setImportErrors(['CSV files must be 2 MB or smaller.']);
+      return;
+    }
+
+    try {
+      const parsed = parseInventoryCsv(await file.text());
+      setImportRows(parsed.rows);
+      setImportErrors(parsed.errors);
+      setImportWarnings(parsed.warnings);
+    } catch (fileError) {
+      setImportErrors([
+        getErrorMessage(fileError, 'Unable to read the selected CSV file.'),
+      ]);
+    }
+  }
+
+  function clearImportPreview() {
+    setImportFileName('');
+    setImportRows([]);
+    setImportErrors([]);
+    setImportWarnings([]);
+    setImportResult(null);
+  }
+
+  async function handleImportInventory() {
+    if (!importRows.length || importErrors.length || importing) {
+      return;
+    }
+
+    setImporting(true);
+    setError('');
+    setFlashMessage('');
+
+    try {
+      const result = await inventoryService.importInventory(importRows);
+      setImportResult(result);
+      setImportRows([]);
+      setImportFileName('');
+      setImportWarnings(result.warning ? [result.warning] : []);
+      setFlashMessage(
+        `Imported ${result.rowCount} product(s): ${result.productsCreated} created, ${result.productsUpdated} updated, and ${result.stockUnitsAdded} stock unit(s) added.`,
+      );
+
+      try {
+        await loadData(searchTerm, selectedProductId);
+      } catch (refreshError) {
+        setError(
+          `Import succeeded, but the inventory view could not be refreshed: ${getErrorMessage(
+            refreshError,
+            'Please reload the page.',
+          )}`,
+        );
+      }
+    } catch (importError) {
+      setError(getErrorMessage(importError, 'Unable to import this inventory file.'));
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function downloadInventoryCsvTemplate() {
+    const headers =
+      'sku,name,salePrice,barcode,description,unit,category,quantity,batchNumber,expiryDate,unitCost,supplier,doesNotExpire\n';
+    const fileUrl = URL.createObjectURL(
+      new Blob([headers], { type: 'text/csv;charset=utf-8' }),
+    );
+    const link = document.createElement('a');
+    link.href = fileUrl;
+    link.download = 'inventory-import-template.csv';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+  }
+
   async function handleDeleteCategory(category: Category) {
     if (!window.confirm(`Delete ${category.name}?`)) {
       return;
@@ -346,6 +458,126 @@ export function InventoryPage() {
       {error ? <div className="error-message">{error}</div> : null}
       {flashMessage ? <div className="success-message">{flashMessage}</div> : null}
 
+      {importFileName || importRows.length || importErrors.length || importResult ? (
+        <section className="surface-card inventory-import-preview" aria-live="polite">
+          <div className="surface-card-header">
+            <div>
+              <span className="surface-card-eyebrow">Inventory Import</span>
+              <h2>{importResult ? 'Import complete' : importFileName || 'CSV preview'}</h2>
+            </div>
+            <button
+              type="button"
+              className="workspace-inline-link"
+              disabled={importing}
+              onClick={clearImportPreview}
+            >
+              Close
+            </button>
+          </div>
+
+          <p className="inventory-import-help">
+            Match existing products by SKU. Product details are updated when supplied;
+            imported quantities are added through purchase and stock records. Leave
+            quantity blank to import a product without adding stock. Stock rows need a
+            batch number and unit cost; expiring products also need an expiry date.
+            Blank supplier names use “CSV inventory import”.
+          </p>
+
+          {importWarnings.map((warning) => (
+            <div className="inventory-import-warning" key={warning} role="status">
+              {warning}
+            </div>
+          ))}
+          {importErrors.length ? (
+            <div className="inventory-import-errors" role="alert">
+              <strong>Fix these issues before importing:</strong>
+              <ul>
+                {importErrors.slice(0, 12).map((importError) => (
+                  <li key={importError}>{importError}</li>
+                ))}
+              </ul>
+              {importErrors.length > 12 ? (
+                <span>And {importErrors.length - 12} more issue(s).</span>
+              ) : null}
+            </div>
+          ) : null}
+
+          {importRows.length ? (
+            <>
+              <div className="inventory-import-preview-summary">
+                <strong>{importRows.length} product row(s) ready</strong>
+                <span>
+                  {importRows.reduce((total, row) => total + (row.quantity ?? 0), 0)}{' '}
+                  stock unit(s) will be added
+                </span>
+              </div>
+              <div className="table-card inventory-import-table">
+                <table className="workspace-table">
+                  <thead>
+                    <tr>
+                      <th>CSV row</th>
+                      <th>SKU</th>
+                      <th>Product</th>
+                      <th>Sale price</th>
+                      <th>Quantity</th>
+                      <th>Batch</th>
+                      <th>Expiry</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importRows.slice(0, 5).map((row) => (
+                      <tr key={`${row.rowNumber}-${row.sku}`}>
+                        <td>{row.rowNumber}</td>
+                        <td>{row.sku}</td>
+                        <td>{row.name}</td>
+                        <td>{formatCurrency(row.salePrice)}</td>
+                        <td>{row.quantity ?? 0}</td>
+                        <td>{row.batchNumber || '—'}</td>
+                        <td>{row.expiryDate || (row.doesNotExpire ? 'No expiry' : '—')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {importRows.length > 5 ? (
+                <p className="inventory-import-help">
+                  Showing 5 of {importRows.length} rows. The complete file will be imported.
+                </p>
+              ) : null}
+            </>
+          ) : null}
+
+          {importResult ? (
+            <div className="inventory-import-preview-summary">
+              <span>
+                {importResult.productsCreated} created · {importResult.productsUpdated}{' '}
+                updated · {importResult.purchaseCount} stock receipt(s)
+              </span>
+            </div>
+          ) : null}
+
+          <div className="button-row inventory-import-actions">
+            <button
+              type="button"
+              className="workspace-secondary-action"
+              onClick={downloadInventoryCsvTemplate}
+            >
+              Download CSV template
+            </button>
+            {importRows.length ? (
+              <button
+                type="button"
+                className="workspace-primary-action"
+                disabled={importing || saving || importErrors.length > 0}
+                onClick={() => void handleImportInventory()}
+              >
+                {importing ? 'Importing inventory…' : `Import ${importRows.length} row(s)`}
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
       <section className="workspace-grid">
         <article className="surface-card surface-card-wide">
           <div className="surface-card-header">
@@ -353,12 +585,30 @@ export function InventoryPage() {
               <span className="surface-card-eyebrow">Catalog</span>
               <h2>Product management</h2>
             </div>
-            <input
-              className="workspace-search"
-              placeholder="Search products"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-            />
+            <div className="inventory-catalog-tools">
+              <input
+                ref={importFileInputRef}
+                className="inventory-import-file-input"
+                type="file"
+                accept=".csv,text/csv"
+                aria-label="Choose inventory CSV file"
+                onChange={(event) => void handleImportFileChange(event)}
+              />
+              <button
+                type="button"
+                className="workspace-secondary-action"
+                disabled={importing || saving}
+                onClick={() => importFileInputRef.current?.click()}
+              >
+                Import CSV
+              </button>
+              <input
+                className="workspace-search"
+                placeholder="Search products"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
           </div>
 
           {loading ? (

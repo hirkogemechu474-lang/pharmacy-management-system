@@ -28,8 +28,8 @@ export class SuppliersRepository {
     });
   }
 
-  findById(id: string) {
-    return this.suppliersRepository.findOne({ where: { id } });
+  findById(id: string, manager?: EntityManager) {
+    return this.repository(manager).findOne({ where: { id } });
   }
 
   findByName(name: string) {

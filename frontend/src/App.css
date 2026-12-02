@@ -6665,3 +6665,209 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.workspace-shell {
+  width: 100%;
+  min-width: 0;
+}
+
+.workspace-main {
+  max-width: 1920px;
+}
+
+.workspace-topbar-left {
+  max-width: none;
+  min-width: 0;
+}
+
+.workspace-topbar-title {
+  min-width: 0;
+}
+
+.workspace-topbar-title h1,
+.workspace-page-subtitle {
+  display: block;
+}
+
+.workspace-content,
+.workspace-grid,
+.workspace-grid-two,
+.workspace-grid-three,
+.surface-card {
+  min-width: 0;
+}
+
+.inventory-catalog-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.inventory-catalog-tools .workspace-search {
+  min-width: 0;
+  width: min(260px, 30vw);
+}
+
+.inventory-import-file-input {
+  display: none;
+}
+
+.inventory-import-preview {
+  margin-bottom: 1rem;
+}
+
+.inventory-import-help {
+  margin: 0 0 0.85rem;
+  color: var(--premium-muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.inventory-import-errors,
+.inventory-import-warning {
+  margin: 0.75rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.inventory-import-errors {
+  border: 1px solid #f4c6c8;
+  background: #fff6f6;
+  color: #a52b33;
+}
+
+.inventory-import-errors ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.inventory-import-warning {
+  border: 1px solid #f0d7a5;
+  background: #fffaf0;
+  color: #805a16;
+}
+
+.inventory-import-preview-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+  color: var(--premium-ink);
+  font-size: 0.85rem;
+}
+
+.inventory-import-preview-summary span {
+  color: var(--premium-muted);
+}
+
+.inventory-import-table {
+  overflow-x: auto;
+}
+
+.inventory-import-table .workspace-table {
+  min-width: 760px;
+}
+
+.inventory-import-actions {
+  justify-content: flex-end;
+  margin-top: 0.85rem;
+}
+
+@media (min-width: 1920px) {
+  .workspace-main {
+    max-width: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .workspace-main {
+    max-width: none;
+  }
+
+  .workspace-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 50;
+  }
+
+  .workspace-topbar {
+    flex-wrap: wrap;
+  }
+
+  .workspace-topbar-left {
+    flex: 1 1 220px;
+  }
+
+  .workspace-search-shell {
+    width: min(320px, 40vw);
+    margin: 0;
+  }
+
+  .workspace-topbar-right {
+    flex: 0 0 auto;
+  }
+
+  .surface-card-header {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-topbar {
+    align-items: flex-start;
+  }
+
+  .workspace-topbar-left {
+    flex: 1 1 100%;
+  }
+
+  .workspace-topbar-title h1 {
+    font-size: 1.15rem;
+  }
+
+  .workspace-page-subtitle {
+    display: none;
+  }
+
+  .workspace-search-shell {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .workspace-topbar-right {
+    margin-left: auto;
+  }
+
+  .workspace-topbar-right > .workspace-primary-action,
+  .workspace-topbar-right > .workspace-secondary-action {
+    max-width: 45vw;
+    white-space: normal;
+  }
+
+  .inventory-catalog-tools {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .inventory-catalog-tools .workspace-search {
+    flex: 1;
+    width: auto;
+  }
+
+  .inventory-import-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inventory-import-actions > button {
+    width: 100%;
+  }
+}

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BatchesModule } from './batches/batches.module';
 import { CategoriesModule } from './categories/categories.module';
+import { InventoryImportModule } from './imports/inventory-import.module';
 import { ProductsModule } from './products/products.module';
 import { PurchaseItemsModule } from './purchase-items/purchase-items.module';
 import { PurchasesModule } from './purchases/purchases.module';
@@ -15,6 +16,7 @@ import { SuppliersModule } from './suppliers/suppliers.module';
 @Module({
   imports: [
     CategoriesModule,
+    InventoryImportModule,
     SuppliersModule,
     ProductsModule,
     BatchesModule,

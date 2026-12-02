@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { BatchesRepository } from '../batches/batches.repository';
 import { ProductsRepository } from '../products/products.repository';
 import { PurchaseItemsRepository } from '../purchase-items/purchase-items.repository';
@@ -107,151 +107,24 @@ export class PurchasesService {
     );
   }
 
-  async receiveStock(dto: ReceivePurchaseDto, userId: string) {
+  async receiveStock(
+    dto: ReceivePurchaseDto,
+    userId: string,
+    transactionManager?: EntityManager,
+  ) {
+    if (transactionManager) {
+      return this.receiveStockInTransaction(dto, userId, transactionManager);
+    }
+
     const productIds = [...new Set(dto.items.map((item) => item.productId))];
     const [previousProductStates, previousBatchStates] = await Promise.all([
       this.inventoryRealtimeService.captureProductStates(productIds),
       this.inventoryRealtimeService.captureBatchStatesForProducts(productIds),
     ]);
 
-    const receipt = await this.dataSource.transaction(async (manager) => {
-      const supplier = await this.suppliersRepository.findById(dto.supplierId);
-
-      if (!supplier) {
-        throw new NotFoundException('Supplier not found.');
-      }
-
-      const receivedAt = normalizeDate(dto.receivedAt);
-      const products = productIds.length
-        ? await this.productsRepository.findByIds(productIds, manager)
-        : [];
-      const productsById = new Map(products.map((product) => [product.id, product]));
-
-      for (const item of dto.items) {
-        if (!productsById.has(item.productId)) {
-          throw new NotFoundException(`Product ${item.productId} not found.`);
-        }
-      }
-
-      let purchase = this.purchasesRepository.create({
-        supplierId: supplier.id,
-        receivedById: userId,
-        invoiceNumber: dto.invoiceNumber?.trim() || null,
-        notes: dto.notes?.trim() || null,
-        receivedAt,
-        totalCost: 0,
-      }, manager);
-
-      purchase = await this.purchasesRepository.save(purchase, manager);
-
-      const responseItems: Array<Record<string, unknown>> = [];
-      let totalCost = 0;
-
-      for (const item of dto.items) {
-        const batchNumber = item.batchNumber.trim();
-        const product = productsById.get(item.productId);
-        const expiryDate = product?.doesNotExpire
-          ? null
-          : item.expiryDate
-            ? item.expiryDate.slice(0, 10)
-            : null;
-
-        if (!product?.doesNotExpire && !expiryDate) {
-          throw new BadRequestException(
-            `Expiry date is required for "${product?.name ?? item.productId}".`,
-          );
-        }
-
-        let batch = await this.batchesRepository.findByIdentity(
-          item.productId,
-          batchNumber,
-          expiryDate,
-          manager,
-        );
-
-        if (!batch) {
-          batch = this.batchesRepository.create({
-            productId: item.productId,
-            supplierId: supplier.id,
-            batchNumber,
-            expiryDate,
-            receivedQuantity: 0,
-            quantityOnHand: 0,
-            unitCost: roundCurrency(item.unitCost),
-            receivedAt,
-            notes: item.notes?.trim() || null,
-          }, manager);
-        }
-
-        batch.receivedQuantity += item.quantity;
-        batch.quantityOnHand += item.quantity;
-        batch.unitCost = roundCurrency(item.unitCost);
-        batch.supplierId = supplier.id;
-        batch = await this.batchesRepository.save(batch, manager);
-
-        const lineTotal = roundCurrency(item.quantity * item.unitCost);
-
-        let purchaseItem = this.purchaseItemsRepository.create({
-          purchaseId: purchase.id,
-          productId: item.productId,
-          batchId: batch.id,
-          quantity: item.quantity,
-          unitCost: roundCurrency(item.unitCost),
-          lineTotal,
-        }, manager);
-
-        purchaseItem = await this.purchaseItemsRepository.save(purchaseItem, manager);
-
-        await this.stockMovementsRepository.save(
-          this.stockMovementsRepository.create({
-            movementType: StockMovementType.STOCK_IN,
-            referenceType: StockMovementReferenceType.PURCHASE,
-            productId: item.productId,
-            batchId: batch.id,
-            purchaseId: purchase.id,
-            purchaseItemId: purchaseItem.id,
-            saleId: null,
-            saleItemId: null,
-            returnId: null,
-            returnItemId: null,
-            quantity: item.quantity,
-            unitCost: roundCurrency(item.unitCost),
-            unitPrice: null,
-            occurredAt: receivedAt,
-            note: item.notes?.trim() || null,
-          }, manager),
-          manager,
-        );
-
-        totalCost += lineTotal;
-        responseItems.push({
-          id: purchaseItem.id,
-          productId: product?.id ?? item.productId,
-          productName: product?.name ?? null,
-          quantity: purchaseItem.quantity,
-          unitCost: purchaseItem.unitCost,
-          lineTotal: purchaseItem.lineTotal,
-          batchId: batch.id,
-          batchNumber: batch.batchNumber,
-          expiryDate: batch.expiryDate,
-          quantityOnHand: batch.quantityOnHand,
-        });
-      }
-
-      purchase.totalCost = roundCurrency(totalCost);
-      purchase = await this.purchasesRepository.save(purchase, manager);
-
-      return {
-        id: purchase.id,
-        supplierId: supplier.id,
-        supplierName: supplier.name,
-        invoiceNumber: purchase.invoiceNumber,
-        notes: purchase.notes,
-        receivedAt: purchase.receivedAt,
-        totalCost: purchase.totalCost,
-        items: responseItems,
-      };
-    });
+    const receipt = await this.dataSource.transaction((manager) =>
+      this.receiveStockInTransaction(dto, userId, manager),
+    );
 
     await this.inventoryRealtimeService.publishInventoryChange({
       reason: 'purchase.received',
@@ -269,5 +142,149 @@ export class PurchasesService {
     });
 
     return receipt;
+  }
+
+  async receiveStockInTransaction(
+    dto: ReceivePurchaseDto,
+    userId: string,
+    manager: EntityManager,
+  ) {
+    const productIds = [...new Set(dto.items.map((item) => item.productId))];
+    const supplier = await this.suppliersRepository.findById(dto.supplierId, manager);
+
+    if (!supplier) {
+      throw new NotFoundException('Supplier not found.');
+    }
+
+    const receivedAt = normalizeDate(dto.receivedAt);
+    const products = productIds.length
+      ? await this.productsRepository.findByIds(productIds, manager)
+      : [];
+    const productsById = new Map(products.map((product) => [product.id, product]));
+
+    for (const item of dto.items) {
+      if (!productsById.has(item.productId)) {
+        throw new NotFoundException(`Product ${item.productId} not found.`);
+      }
+    }
+
+    let purchase = this.purchasesRepository.create({
+      supplierId: supplier.id,
+      receivedById: userId,
+      invoiceNumber: dto.invoiceNumber?.trim() || null,
+      notes: dto.notes?.trim() || null,
+      receivedAt,
+      totalCost: 0,
+    }, manager);
+
+    purchase = await this.purchasesRepository.save(purchase, manager);
+
+    const responseItems: Array<Record<string, unknown>> = [];
+    let totalCost = 0;
+
+    for (const item of dto.items) {
+      const batchNumber = item.batchNumber.trim();
+      const product = productsById.get(item.productId);
+      const expiryDate = product?.doesNotExpire
+        ? null
+        : item.expiryDate
+          ? item.expiryDate.slice(0, 10)
+          : null;
+
+      if (!product?.doesNotExpire && !expiryDate) {
+        throw new BadRequestException(
+          `Expiry date is required for "${product?.name ?? item.productId}".`,
+        );
+      }
+
+      let batch = await this.batchesRepository.findByIdentity(
+        item.productId,
+        batchNumber,
+        expiryDate,
+        manager,
+      );
+
+      if (!batch) {
+        batch = this.batchesRepository.create({
+          productId: item.productId,
+          supplierId: supplier.id,
+          batchNumber,
+          expiryDate,
+          receivedQuantity: 0,
+          quantityOnHand: 0,
+          unitCost: roundCurrency(item.unitCost),
+          receivedAt,
+          notes: item.notes?.trim() || null,
+        }, manager);
+      }
+
+      batch.receivedQuantity += item.quantity;
+      batch.quantityOnHand += item.quantity;
+      batch.unitCost = roundCurrency(item.unitCost);
+      batch.supplierId = supplier.id;
+      batch = await this.batchesRepository.save(batch, manager);
+
+      const lineTotal = roundCurrency(item.quantity * item.unitCost);
+
+      let purchaseItem = this.purchaseItemsRepository.create({
+        purchaseId: purchase.id,
+        productId: item.productId,
+        batchId: batch.id,
+        quantity: item.quantity,
+        unitCost: roundCurrency(item.unitCost),
+        lineTotal,
+      }, manager);
+
+      purchaseItem = await this.purchaseItemsRepository.save(purchaseItem, manager);
+
+      await this.stockMovementsRepository.save(
+        this.stockMovementsRepository.create({
+          movementType: StockMovementType.STOCK_IN,
+          referenceType: StockMovementReferenceType.PURCHASE,
+          productId: item.productId,
+          batchId: batch.id,
+          purchaseId: purchase.id,
+          purchaseItemId: purchaseItem.id,
+          saleId: null,
+          saleItemId: null,
+          returnId: null,
+          returnItemId: null,
+          quantity: item.quantity,
+          unitCost: roundCurrency(item.unitCost),
+          unitPrice: null,
+          occurredAt: receivedAt,
+          note: item.notes?.trim() || null,
+        }, manager),
+        manager,
+      );
+
+      totalCost += lineTotal;
+      responseItems.push({
+        id: purchaseItem.id,
+        productId: product?.id ?? item.productId,
+        productName: product?.name ?? null,
+        quantity: purchaseItem.quantity,
+        unitCost: purchaseItem.unitCost,
+        lineTotal: purchaseItem.lineTotal,
+        batchId: batch.id,
+        batchNumber: batch.batchNumber,
+        expiryDate: batch.expiryDate,
+        quantityOnHand: batch.quantityOnHand,
+      });
+    }
+
+    purchase.totalCost = roundCurrency(totalCost);
+    purchase = await this.purchasesRepository.save(purchase, manager);
+
+    return {
+      id: purchase.id,
+      supplierId: supplier.id,
+      supplierName: supplier.name,
+      invoiceNumber: purchase.invoiceNumber,
+      notes: purchase.notes,
+      receivedAt: purchase.receivedAt,
+      totalCost: purchase.totalCost,
+      items: responseItems,
+    };
   }
 }

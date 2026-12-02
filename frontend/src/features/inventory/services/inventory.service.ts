@@ -12,6 +12,16 @@ import type {
   StockMovementSummary,
   Supplier,
 } from '../types/inventory.types';
+import type { InventoryImportRow } from '../utils/inventory-csv';
+
+export interface InventoryImportResult {
+  rowCount: number;
+  productsCreated: number;
+  productsUpdated: number;
+  stockUnitsAdded: number;
+  purchaseCount: number;
+  warning: string | null;
+}
 
 const CATEGORIES = gql`query Categories { categories }`;
 const CREATE_CATEGORY = gql`
@@ -70,6 +80,11 @@ const UPDATE_PRODUCT = gql`
 const DELETE_PRODUCT = gql`
   mutation DeleteProduct($productId: ID!) {
     deleteProduct(productId: $productId)
+  }
+`;
+const IMPORT_INVENTORY = gql`
+  mutation ImportInventory($input: JSONObject!) {
+    importInventory(input: $input)
   }
 `;
 
@@ -252,6 +267,14 @@ export const inventoryService = {
       { productId: string }
     >(DELETE_PRODUCT, { productId });
     return result.deleteProduct;
+  },
+
+  async importInventory(rows: InventoryImportRow[]) {
+    const result = await graphqlMutation<
+      { importInventory: InventoryImportResult },
+      { input: { rows: InventoryImportRow[] } }
+    >(IMPORT_INVENTORY, { input: { rows } });
+    return result.importInventory;
   },
 
   async listPurchases() {
