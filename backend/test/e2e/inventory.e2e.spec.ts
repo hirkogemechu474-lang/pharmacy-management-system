@@ -282,7 +282,7 @@ describe('Inventory / POS workflow (e2e)', () => {
       {
         productId: product.id,
         batchNumber: 'C-1',
-        expiryDate: '2026-09-01T00:00:00.000Z',
+        expiryDate: '2027-09-01T00:00:00.000Z',
         quantity: 5,
         unitCost: 10,
       },
@@ -328,7 +328,7 @@ describe('Inventory / POS workflow (e2e)', () => {
       {
         productId: product.id,
         batchNumber: 'A-1',
-        expiryDate: '2026-11-01T00:00:00.000Z',
+        expiryDate: '2027-11-01T00:00:00.000Z',
         quantity: 5,
         unitCost: 14,
       },

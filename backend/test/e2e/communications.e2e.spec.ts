@@ -22,10 +22,16 @@ import { PresenceService } from '../../src/features/realtime/core/presence.servi
 jest.setTimeout(180000);
 
 async function createCommunicationsTestApp() {
-  process.env.NODE_ENV ??= 'test';
-  process.env.MAIL_TRANSPORT ??= 'memory';
-  process.env.MAIL_FROM ??= 'pharmaflow-test@local.test';
-  process.env.FRONTEND_RESET_PASSWORD_URL ??=
+  process.env.NODE_ENV = 'test';
+  process.env.JWT_ACCESS_SECRET = 'pharmacy-test-access-secret';
+  process.env.JWT_REFRESH_SECRET = 'pharmacy-test-refresh-secret';
+  process.env.JWT_ACCESS_EXPIRATION = '15m';
+  process.env.JWT_REFRESH_EXPIRATION = '7d';
+  process.env.FRONTEND_URL = 'http://localhost:5173';
+  process.env.DATABASE_SYNCHRONIZE = 'true';
+  process.env.MAIL_TRANSPORT = 'memory';
+  process.env.MAIL_FROM = 'pharmaflow-test@local.test';
+  process.env.FRONTEND_RESET_PASSWORD_URL =
     'http://localhost:5173/auth/reset-password';
   process.env.PASSWORD_RESET_MODE ??= 'otp';
   process.env.PASSWORD_RESET_OTP_LENGTH ??= '6';
