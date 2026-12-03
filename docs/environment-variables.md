@@ -5,7 +5,7 @@ PharmaFlow is configured through environment variables so local, containerized, 
 ## Backend Groups
 
 - Server: port, host, allowed frontend origins, and environment mode.
-- Database: PostgreSQL host, port, username, password, database name, and synchronization behavior.
+- Database: PostgreSQL connection URL (`DATABASE_URL`) or host, port, username, password, and database name; plus SSL and synchronization settings. `DATABASE_URL` takes precedence when both forms are configured.
 - JWT: access secret, refresh secret, access lifetime, and refresh lifetime.
 - OAuth: Google, Facebook, and Instagram client IDs, secrets, and callback URLs.
 - Mail: SMTP host, port, user, password, sender, and transport mode.
@@ -29,4 +29,4 @@ Use these templates as the source of truth for local setup:
 
 ## Security Note
 
-Secrets should stay out of committed documentation. Use local `.env` files or deployment secrets for real credentials.
+Secrets should stay out of committed documentation. Use local `.env` files or deployment secrets for real credentials. For Render with Neon, configure `DATABASE_URL` as a secret using Neon’s direct (non-pooled) connection string. If PostgreSQL reports password authentication failure (`28P01`), verify/reset the database role password in Neon and update the URL in Render; changing the separate `DATABASE_*` fields will not help while an old `DATABASE_URL` is set.

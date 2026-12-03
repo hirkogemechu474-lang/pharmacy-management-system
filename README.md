@@ -127,8 +127,8 @@ docker compose up --build
 
 The app can be deployed as a Vercel static frontend, a Render Docker API, and a Neon PostgreSQL database. The repository includes `frontend/vercel.json` for client-side route fallback and `render.yaml` for the API service.
 
-1. Create a Neon PostgreSQL project. In the Render Blueprint setup, provide the database host, port (`5432`), database name, role, and password from Neon. Use the direct (non-pooled) host for TypeORM migrations. TLS is enabled with `DATABASE_SSL=true`.
-2. In Render, create a Blueprint from this repository and branch `main`. Set `FRONTEND_URL`, `ALLOWED_ORIGINS`, and `FRONTEND_RESET_PASSWORD_URL` to the Vercel app origin and reset-password path. Render runs TypeORM migrations before starting the API.
+1. Create a Neon PostgreSQL project and copy its connection string using the direct (non-pooled) host; TypeORM migrations need the direct host. In Render, set the Blueprint's `DATABASE_URL` secret to that full connection string, without wrapping quotes. If the Neon password has changed or is uncertain, reset it in Neon and use the newly generated connection string. TLS is enabled with `DATABASE_SSL=true`.
+2. In Render, create a Blueprint from this repository and branch `main`. Set `FRONTEND_URL`, `ALLOWED_ORIGINS`, and `FRONTEND_RESET_PASSWORD_URL` to the Vercel app origin and reset-password path. Ensure there is no stale `DATABASE_URL` overriding your current database credentials. Render runs TypeORM migrations before starting the API.
 3. In Vercel, import the repository with `frontend` as the Root Directory. Set `VITE_API_URL` to the Render API URL ending in `/api`; set `VITE_SOCKET_URL` to the same API origin without `/api`. Redeploy after setting these build-time variables.
 4. Update the Render frontend URL and allowed origin values to the final Vercel domain.
 

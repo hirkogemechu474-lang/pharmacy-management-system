@@ -13,15 +13,7 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
-      - key: DATABASE_HOST
-        sync: false
-      - key: DATABASE_PORT
-        value: 5432
-      - key: DATABASE_USER
-        sync: false
-      - key: DATABASE_PASSWORD
-        sync: false
-      - key: DATABASE_NAME
+      - key: DATABASE_URL
         sync: false
       - key: DATABASE_SSL
         value: true
