@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { CallSessionModal } from '../../features/calls/components/CallSessionModal';
@@ -50,6 +50,21 @@ export function AppShell({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileNavOpen) {
+      return;
+    }
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileNavOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobileNavOpen]);
+
   if (!user) {
     return null;
   }
@@ -85,7 +100,18 @@ export function AppShell({
           onClick={() => setMobileNavOpen(false)}
         />
       ) : null}
-      <aside className={`workspace-sidebar${mobileNavOpen ? ' mobile-open' : ''}`}>
+      <aside
+        id="workspace-sidebar"
+        className={`workspace-sidebar${mobileNavOpen ? ' mobile-open' : ''}`}
+      >
+        <button
+          type="button"
+          className="workspace-sidebar-close"
+          aria-label="Close navigation"
+          onClick={() => setMobileNavOpen(false)}
+        >
+          <span aria-hidden="true">&times;</span>
+        </button>
         <div className="workspace-brand-glow-top" aria-hidden="true" />
         <div className="workspace-brand-glow-bottom" aria-hidden="true" />
         <div className="workspace-brand">
@@ -172,6 +198,7 @@ export function AppShell({
               className="workspace-mobile-menu"
               aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
               aria-expanded={mobileNavOpen}
+              aria-controls="workspace-sidebar"
               onClick={() => setMobileNavOpen((current) => !current)}
             >
               <MenuIcon className="workspace-mini-icon" />

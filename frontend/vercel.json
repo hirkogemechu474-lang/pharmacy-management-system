@@ -4,8 +4,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "env": {
-    "VITE_API_URL": "https://pharmacy-management-api.onrender.com/api",
-    "VITE_SOCKET_URL": "https://pharmacy-management-api.onrender.com"
+    "VITE_API_URL": "https://pharmacy-api-sepia.vercel.app/api",
+    "VITE_SOCKET_URL": "https://pharmacy-api-sepia.vercel.app"
   },
   "rewrites": [
     {

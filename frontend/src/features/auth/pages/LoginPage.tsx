@@ -13,6 +13,8 @@ function getLoginErrorMessage(error: unknown): string {
     graphQLErrors?: Array<{ message?: unknown }>;
     errors?: Array<{ message?: unknown }>;
     response?: { data?: { message?: unknown } };
+    networkError?: { message?: unknown; statusCode?: unknown };
+    message?: unknown;
   };
   const messages = candidate.graphQLErrors ?? candidate.errors ?? [];
   const graphqlMessage = messages.find(
@@ -22,6 +24,17 @@ function getLoginErrorMessage(error: unknown): string {
 
   if (typeof graphqlMessage === 'string') return graphqlMessage;
   if (typeof httpMessage === 'string') return httpMessage;
+  if (
+    candidate.networkError &&
+    (candidate.networkError.statusCode === 502 ||
+      candidate.networkError.statusCode === 503 ||
+      candidate.networkError.statusCode === 504)
+  ) {
+    return 'The sign-in service is temporarily unavailable. Please wait a moment and try again.';
+  }
+  if (typeof candidate.message === 'string' && candidate.message.includes('Failed to fetch')) {
+    return 'Cannot reach the sign-in service. Check your connection and try again.';
+  }
   return 'Unable to sign in. Please check your details and try again.';
 }
 
